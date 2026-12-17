@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Интерактивная карта городской инфраструктуры и рынка труда юга Тюменской области.">
+  <title>География экономики · Юг Тюменской области</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400..800&amp;display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="identity" href="#top"><span class="monogram" aria-hidden="true">Т</span><span>География экономики</span></a>
+      <nav aria-label="Разделы"><a href="#map-section">Карта</a><a href="#analysis">Анализ</a><a href="#methods">Источники</a></nav>
+    </div>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow">Срез на 10 декабря 2026 года</p>
+          <h1>Юг Тюменской<br>области</h1>
+          <p>Где сосредоточены рабочие места, торговля и услуги. Интерактивный обзор территории без ХМАО и ЯНАО.</p>
+          <a class="button" href="#map-section">Исследовать карту <span aria-hidden="true">↘</span></a>
+        </div>
+        <canvas id="hero-map" width="680" height="424" aria-hidden="true"></canvas>
+      </div>
+    </section>
+    <div class="wrap">
+      <dl class="metrics" aria-label="Ключевые показатели">
+        <div><dt>Вакансии</dt><dd id="metric-jobs">—</dd></div>
+        <div><dt>Рабочие места</dt><dd id="metric-places">—</dd></div>
+        <div><dt>Объекты OSM</dt><dd id="metric-osm">—</dd></div>
+        <div><dt>Медиана предложения</dt><dd id="metric-salary">—</dd></div>
+      </dl>
+      <section id="map-section" class="section">
+        <div class="section-heading"><h2>Интерактивная карта</h2><p>Выбери слой, категорию и город, чтобы исследовать территорию.</p></div>
+        <div class="explorer">
+          <aside class="filters" aria-label="Фильтры карты">
+            <label for="dataset">Слой данных</label>
+            <select id="dataset"><option value="osm">Инфраструктура OSM</option><option value="jobs">Вакансии по ячейкам</option></select>
+            <div id="category-wrap"><label for="category">Категория</label><select id="category"><option value="">Все категории</option></select></div>
+            <label for="city">Город</label><select id="city"><option value="">Вся территория</option></select>
+            <button type="button" id="reset">Сбросить фильтры</button>
+            <div class="selection" aria-live="polite"><strong id="selection-total">—</strong><span id="selection-label"></span></div>
+            <p class="hint" id="map-hint"></p>
+          </aside>
+          <div class="map-frame">
+            <div id="map" aria-label="Карта юга Тюменской области"></div>
+            <p id="map-status" role="status" hidden></p>
+            <p id="map-error" hidden>Библиотека карты недоступна. Сводные показатели и диаграммы доступны ниже.</p>
+          </div>
+        </div>
+      </section>
+      <section id="analysis" class="section">
+        <div class="section-heading"><h2>Что видно в данных</h2><p>Инфраструктура и рынок труда по всему исследуемому региону.</p></div>
+        <div class="insights">
+          <article><span class="eyebrow">Торговля и услуги</span><h3>Два главных скопления</h3><p>Около половины магазинов, супермаркетов, торговых центров и услуг в выгрузке приходятся на две ячейки сетки 0,1° в Тюмени и Тобольске.</p></article>
+          <article><span class="eyebrow">Рынок труда</span><h3>37,8% объявлений в Тюмени</h3><p>В городе определено 1 962 вакансии из 5 190. Всего координаты внутри границы есть у 5 007 объявлений.</p></article>
+          <article><span class="eyebrow">Банковская инфраструктура</span><h3>160 отделений и 130 банкоматов</h3><p>Среди объектов с определённым банком лидируют Сбербанк (100), ВТБ (38) и Совкомбанк (29).</p></article>
+        </div>
+        <div class="charts">
+          <article class="chart"><h3>Объекты по категориям</h3><p>Нажми на категорию, чтобы показать её на карте.</p><div id="osm-chart"></div></article>
+          <article class="chart"><h3>Вакансии по городам</h3><p>Город определён по исходному адресу. Нажми на город, чтобы показать вакансии на карте.</p><div id="cities-chart"></div></article>
+          <article class="chart"><h3>Профессии по числу вакансий</h3><p>Типовая позиция из API или исходное название вакансии.</p><div id="professions-chart"></div></article>
+          <article class="chart"><h3>Медианные предложения зарплаты</h3><p>Для профессий с наибольшим числом предложений. Значения в рублях.</p><div id="salary-chart"></div></article>
+        </div>
+      </section>
+      <section id="methods" class="section methods">
+        <div class="section-heading"><h2>Методика и источники</h2></div>
+        <details><summary>Как считали вакансии и зарплаты</summary><p>API вернул 5 191 уникальное объявление. Одно исключено по координате за границей. Число рабочих мест — сумма поля work_places. Для зарплаты использована середина диапазона или единственная указанная граница. Картографический слой вакансий показывает суммы по ячейкам примерно 0,05°.</p></details>
+        <details><summary>Как отбирали объекты OpenStreetMap</summary><p>Включены объекты с координатой или репрезентативной точкой внутри отношения OSM 140291. Фильтр города оставляет объекты с адресным тегом, подтверждённым полигоном городского округа. Такое подтверждение получено для четырёх городов. Числа отражают объекты, нанесённые на карту OSM.</p></details>
+        <div class="sources"><a href="https://trudvsem.ru/">Работа России ↗</a><a href="https://www.osmlab.ru/">OSMLab ↗</a><a href="https://www.openstreetmap.org/relation/140291">Граница OSM ↗</a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL ↗</a></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
