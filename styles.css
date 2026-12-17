@@ -48,7 +48,9 @@ h2{font-size:clamp(2rem,4vw,3.35rem)}h3{font-size:1.17rem}
 #map{height:530px;background:#e1e7e5;font:inherit}
 #map-error,#map-status{position:absolute;z-index:2;inset:8px 12px auto 50px;background:var(--white);border:1px solid var(--line);padding:7px 10px;color:var(--wine);font-size:.82rem}
 .vacancy-card{width:min(290px,calc(100vw - 120px));font-family:var(--font);font-size:.84rem;line-height:1.35}
-.vacancy-card ul{list-style:none;padding:0;margin:7px 0}
+.maplibregl-popup.vacancy-popup{top:12px;right:12px;left:auto;transform:none!important}
+.vacancy-popup .maplibregl-popup-tip{display:none}
+.vacancy-card ul{list-style:none;padding:0 6px 0 0;margin:7px 0;max-height:min(190px,27vh);overflow:auto}
 .vacancy-card li{padding:5px 0;border-top:1px solid var(--line)}
 .vacancy-card a{color:var(--wine);font-weight:650}
 .vacancy-card small{display:block;color:var(--muted)}

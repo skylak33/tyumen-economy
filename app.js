@@ -171,7 +171,8 @@ function initializeMap() {
       const properties = item.properties;
       const card = layer === 'job-cells' ? vacancyCard(jobGroups.get(properties.key)) : osmCard(properties);
       popup?.remove();
-      popup = new maplibregl.Popup({maxWidth: layer === 'job-cells' ? '340px' : '240px'}).setLngLat(item.geometry.coordinates)
+      const options = layer === 'job-cells' ? {maxWidth: '340px', className: 'vacancy-popup'} : {maxWidth: '240px'};
+      popup = new maplibregl.Popup(options).setLngLat(item.geometry.coordinates)
         .setDOMContent(card).addTo(map);
     });
   }
@@ -254,6 +255,7 @@ function vacancyCard(listings = []) {
       }
       list.append(entry);
     }
+    list.scrollTop = 0;
     previous.disabled = page === 0;
     next.disabled = end >= listings.length;
     status.textContent = `${start + 1}–${end} из ${number.format(listings.length)}`;
