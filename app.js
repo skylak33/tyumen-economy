@@ -88,7 +88,7 @@ const feature = (type, coordinates, properties = {}) => ({
 let map, popup;
 let onLocalStyle = false;
 let currentFeatures = [];
-const jobGroups = new Map();
+let jobGroups = new Map();
 const studyBounds = [[64.82719, 55.14555], [75.1993, 59.98956]];
 
 function localStyle() {
@@ -109,7 +109,8 @@ function addMapLayers() {
     paint: {'line-color': '#77102f', 'line-width': 2.4}});
   map.addSource('objects', {type: 'geojson', data: emptyFeatures,
     cluster: true, clusterRadius: 45, clusterMaxZoom: 14});
-  map.addSource('jobs', {type: 'geojson', data: emptyFeatures});
+  map.addSource('jobs', {type: 'geojson', data: emptyFeatures, cluster: true,
+    clusterRadius: 44, clusterMaxZoom: 15, clusterProperties: {size: ['+', ['get', 'size']]}});
   map.addLayer({id: 'clusters', source: 'objects', type: 'circle', filter: ['has', 'point_count'],
     paint: {'circle-color': '#841939', 'circle-stroke-color': '#fff9ee', 'circle-stroke-width': 2,
       'circle-radius': ['step', ['get', 'point_count'], 15, 20, 19, 100, 24, 500, 29]}});
@@ -121,9 +122,14 @@ function addMapLayers() {
   }
   map.addLayer({id: 'object-points', source: 'objects', type: 'circle', filter: ['!', ['has', 'point_count']],
     paint: {'circle-color': '#841939', 'circle-radius': 5, 'circle-stroke-color': '#fffaf3', 'circle-stroke-width': 1.5}});
-  map.addLayer({id: 'job-cells', source: 'jobs', type: 'circle',
-    paint: {'circle-color': '#b14d65', 'circle-opacity': .72, 'circle-stroke-color': '#781a3d',
-      'circle-stroke-width': 1.3, 'circle-radius': ['+', 4, ['*', .75, ['sqrt', ['get', 'size']]]]}});
+  map.addLayer({id: 'job-points', source: 'jobs', type: 'circle',
+    paint: {'circle-color': '#9b2048', 'circle-opacity': .86, 'circle-stroke-color': '#fff9ee',
+      'circle-stroke-width': 1.5, 'circle-radius': ['step', ['get', 'size'], 5, 2, 10, 10, 15, 50, 20, 200, 24]}});
+  if (!onLocalStyle) {
+    map.addLayer({id: 'job-counts', source: 'jobs', type: 'symbol', filter: ['>', ['get', 'size'], 1],
+      layout: {'text-field': ['to-string', ['get', 'size']], 'text-font': ['Noto Sans Regular'],
+        'text-size': 11, 'text-allow-overlap': true}, paint: {'text-color': '#fffaf3'}});
+  }
   renderMap();
 }
 
@@ -165,18 +171,31 @@ function initializeMap() {
     const zoom = await map.getSource('objects').getClusterExpansionZoom(item.properties.cluster_id);
     map.easeTo({center: item.geometry.coordinates, zoom});
   });
-  for (const layer of ['object-points', 'job-cells']) {
-    map.on('click', layer, event => {
-      const item = event.features[0];
-      const properties = item.properties;
-      const card = layer === 'job-cells' ? vacancyCard(jobGroups.get(properties.key)) : osmCard(properties);
-      popup?.remove();
-      const options = layer === 'job-cells' ? {maxWidth: '340px', className: 'vacancy-popup'} : {maxWidth: '240px'};
-      popup = new maplibregl.Popup(options).setLngLat(item.geometry.coordinates)
-        .setDOMContent(card).addTo(map);
-    });
-  }
-  for (const layer of ['clusters', 'object-points', 'job-cells']) {
+  map.on('click', 'object-points', event => {
+    const item = event.features[0];
+    popup?.remove();
+    popup = new maplibregl.Popup({maxWidth: '240px'}).setLngLat(item.geometry.coordinates)
+      .setDOMContent(osmCard(item.properties)).addTo(map);
+  });
+  map.on('click', 'job-points', async event => {
+    const item = event.features[0];
+    const {cluster_id: clusterId, point_count: pointCount, key} = item.properties;
+    const groups = jobGroups;
+    let listings = groups.get(key);
+    if (clusterId !== undefined) {
+      try {
+        const leaves = await map.getSource('jobs').getClusterLeaves(clusterId, pointCount, 0);
+        listings = leaves.flatMap(leaf => groups.get(leaf.properties.key) || []);
+      } catch {
+        return;
+      }
+    }
+    if (groups !== jobGroups || !listings?.length) return;
+    popup?.remove();
+    popup = new maplibregl.Popup({maxWidth: '340px', className: 'vacancy-popup'})
+      .setLngLat(item.geometry.coordinates).setDOMContent(vacancyCard(listings)).addTo(map);
+  });
+  for (const layer of ['clusters', 'object-points', 'job-points']) {
     map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -214,7 +233,7 @@ function vacancyCard(listings = []) {
   const card = document.createElement('section');
   card.className = 'vacancy-card';
   const heading = document.createElement('strong');
-  heading.textContent = 'Вакансии в этой ячейке · ' + number.format(listings.length);
+  heading.textContent = 'Вакансии в выбранной точке · ' + number.format(listings.length);
   const list = document.createElement('ul');
   const pager = document.createElement('div');
   pager.className = 'vacancy-pager';
@@ -270,12 +289,12 @@ function renderMap(fit = false) {
   const isJobs = dataset.value === 'jobs';
   byId('category-wrap').hidden = isJobs;
   byId('map-hint').textContent = isJobs
-    ? 'Нажми на круг, чтобы открыть вакансии в ячейке около 0,05°.'
+    ? 'Приближай карту, чтобы увидеть места работы. Нажми на круг, чтобы открыть вакансии.'
     : 'В режиме города показаны объекты с подтверждённой городской принадлежностью.';
   let count;
-  jobGroups.clear();
+  jobGroups = new Map();
   if (isJobs) {
-    for (const [lat, lon, locality, listings] of study.cells) {
+    for (const [lat, lon, locality, listings] of study.vacancyPoints) {
       if (city.value && city.value !== locality) continue;
       const key = `${lon},${lat}`;
       if (!jobGroups.has(key)) jobGroups.set(key, []);

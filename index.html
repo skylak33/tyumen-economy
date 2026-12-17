@@ -11,8 +11,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css?v=3">
   <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
-  <script defer src="data.js?v=2"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="data.js?v=4"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="masthead">
@@ -45,7 +45,7 @@
         <div class="explorer">
           <aside class="filters" aria-label="Фильтры карты">
             <label for="dataset">Слой данных</label>
-            <select id="dataset"><option value="osm">Инфраструктура OSM</option><option value="jobs">Вакансии по ячейкам</option></select>
+            <select id="dataset"><option value="osm">Инфраструктура OSM</option><option value="jobs">Вакансии</option></select>
             <div id="category-wrap"><label for="category">Категория</label><select id="category"><option value="">Все категории</option></select></div>
             <label for="city">Город</label><select id="city"><option value="">Вся территория</option></select>
             <button type="button" id="reset">Сбросить фильтры</button>
@@ -75,7 +75,7 @@
       </section>
       <section id="methods" class="section methods">
         <div class="section-heading"><h2>Методика и источники</h2></div>
-        <details><summary>Как считали вакансии и зарплаты</summary><p>API вернул 5 191 уникальное объявление. Одно исключено по координате за границей. Число рабочих мест — сумма поля work_places. Для зарплаты использована середина диапазона или единственная указанная граница. Картографический слой вакансий показывает суммы по ячейкам примерно 0,05°.</p></details>
+        <details><summary>Как считали вакансии и зарплаты</summary><p>API вернул 5 191 уникальное объявление. Одно исключено по координате за границей. Число рабочих мест — сумма поля work_places. Для зарплаты использована середина диапазона или единственная указанная граница. Для карты координаты мест работы из API округлены до четырёх знаков. Близкие точки объединяются в кластеры в зависимости от масштаба.</p></details>
         <details><summary>Как отбирали объекты OpenStreetMap</summary><p>Включены объекты с координатой или репрезентативной точкой внутри отношения OSM 140291. Фильтр города оставляет объекты с адресным тегом, подтверждённым полигоном городского округа. Такое подтверждение получено для четырёх городов. Числа отражают объекты, нанесённые на карту OSM.</p></details>
         <div class="sources"><a href="https://trudvsem.ru/">Работа России ↗</a><a href="https://www.osmlab.ru/">OSMLab ↗</a><a href="https://www.openstreetmap.org/relation/140291">Граница OSM ↗</a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors · ODbL ↗</a></div>
       </section>
