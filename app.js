@@ -87,7 +87,6 @@ const feature = (type, coordinates, properties = {}) => ({
 });
 let map, popup;
 let onLocalStyle = false;
-let currentFeatures = [];
 let jobGroups = new Map();
 const studyBounds = [[64.82719, 55.14555], [75.1993, 59.98956]];
 
@@ -112,7 +111,7 @@ function addMapLayers() {
   map.addSource('jobs', {type: 'geojson', data: emptyFeatures, cluster: true,
     clusterRadius: 44, clusterMaxZoom: 15, clusterProperties: {size: ['+', ['get', 'size']]}});
   map.addLayer({id: 'clusters', source: 'objects', type: 'circle', filter: ['has', 'point_count'],
-    paint: {'circle-color': '#841939', 'circle-stroke-color': '#fff9ee', 'circle-stroke-width': 2,
+    paint: {'circle-color': '#17696d', 'circle-stroke-color': '#fff9ee', 'circle-stroke-width': 2,
       'circle-radius': ['step', ['get', 'point_count'], 15, 20, 19, 100, 24, 500, 29]}});
   if (!onLocalStyle) {
     map.addLayer({id: 'cluster-counts', source: 'objects', type: 'symbol', filter: ['has', 'point_count'],
@@ -121,7 +120,7 @@ function addMapLayers() {
       paint: {'text-color': '#fffaf3'}});
   }
   map.addLayer({id: 'object-points', source: 'objects', type: 'circle', filter: ['!', ['has', 'point_count']],
-    paint: {'circle-color': '#841939', 'circle-radius': 5, 'circle-stroke-color': '#fffaf3', 'circle-stroke-width': 1.5}});
+    paint: {'circle-color': '#17696d', 'circle-radius': 5, 'circle-stroke-color': '#fffaf3', 'circle-stroke-width': 1.5}});
   map.addLayer({id: 'job-points', source: 'jobs', type: 'circle',
     paint: {'circle-color': '#9b2048', 'circle-opacity': .86, 'circle-stroke-color': '#fff9ee',
       'circle-stroke-width': 1.5, 'circle-radius': ['step', ['get', 'size'], 5, 2, 10, 10, 15, 50, 20, 200, 24]}});
@@ -166,20 +165,27 @@ function initializeMap() {
   });
   map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-left');
   map.addControl(new maplibregl.ScaleControl({unit: 'metric'}), 'bottom-left');
-  map.on('click', 'clusters', async event => {
-    const item = event.features[0];
-    const zoom = await map.getSource('objects').getClusterExpansionZoom(item.properties.cluster_id);
-    map.easeTo({center: item.geometry.coordinates, zoom});
-  });
-  map.on('click', 'object-points', event => {
-    const item = event.features[0];
-    popup?.remove();
-    popup = new maplibregl.Popup({maxWidth: '240px'}).setLngLat(item.geometry.coordinates)
-      .setDOMContent(osmCard(item.properties)).addTo(map);
-  });
-  map.on('click', 'job-points', async event => {
-    const item = event.features[0];
+  const interactiveLayers = ['clusters', 'object-points', 'job-points'];
+  map.on('click', async event => {
+    if (!map.getLayer('job-points')) return;
+    const [item] = map.queryRenderedFeatures(event.point, {layers: interactiveLayers});
+    if (!item) return;
     const {cluster_id: clusterId, point_count: pointCount, key} = item.properties;
+    if (item.layer.id === 'clusters') {
+      try {
+        const zoom = await map.getSource('objects').getClusterExpansionZoom(clusterId);
+        map.easeTo({center: item.geometry.coordinates, zoom});
+      } catch {
+        // Filtering can replace the selected cluster while its zoom is being calculated.
+      }
+      return;
+    }
+    if (item.layer.id === 'object-points') {
+      popup?.remove();
+      popup = new maplibregl.Popup({maxWidth: '240px'}).setLngLat(item.geometry.coordinates)
+        .setDOMContent(osmCard(item.properties)).addTo(map);
+      return;
+    }
     const groups = jobGroups;
     let listings = groups.get(key);
     if (clusterId !== undefined) {
@@ -195,7 +201,7 @@ function initializeMap() {
     popup = new maplibregl.Popup({maxWidth: '340px', className: 'vacancy-popup'})
       .setLngLat(item.geometry.coordinates).setDOMContent(vacancyCard(listings)).addTo(map);
   });
-  for (const layer of ['clusters', 'object-points', 'job-points']) {
+  for (const layer of interactiveLayers) {
     map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -204,7 +210,7 @@ function updateCityOptions() {
   const current = city.value;
   city.length = 1;
   for (const name of study.cities) {
-    if (dataset.value === 'jobs' || cityOptions.includes(name)) option(city, name, name);
+    if (dataset.value !== 'osm' || cityOptions.includes(name)) option(city, name, name);
   }
   if ([...city.options].some(entry => entry.value === current)) city.value = current;
 }
@@ -246,9 +252,7 @@ function vacancyCard(listings = []) {
   next.textContent = 'Далее';
   pager.append(previous, status, next);
   pager.hidden = listings.length <= 6;
-  const note = document.createElement('small');
-  note.textContent = 'Срез от 10 декабря 2026 года. Актуальность — по ссылке на объявление.';
-  card.append(heading, list, pager, note);
+  card.append(heading, list, pager);
 
   const pageSize = 6;
   let page = 0;
@@ -286,46 +290,47 @@ function vacancyCard(listings = []) {
 }
 
 function renderMap(fit = false) {
-  const isJobs = dataset.value === 'jobs';
-  byId('category-wrap').hidden = isJobs;
-  byId('map-hint').textContent = isJobs
-    ? 'Приближай карту, чтобы увидеть места работы. Нажми на круг, чтобы открыть вакансии.'
-    : 'В режиме города показаны объекты с подтверждённой городской принадлежностью.';
-  let count;
+  const showJobs = dataset.value !== 'osm';
+  const showOsm = dataset.value !== 'jobs';
+  const showBoth = showJobs && showOsm;
+  byId('category-wrap').hidden = !showOsm;
+  byId('map-legend').hidden = !showBoth;
+  byId('selection-osm').hidden = !showBoth;
+  byId('map-hint').textContent = showOsm && city.value
+    ? 'Для города учитываются объекты OSM с подтверждённой городской принадлежностью.'
+    : showJobs ? 'Приближай карту и нажимай на круги, чтобы открыть вакансии.' : '';
   jobGroups = new Map();
-  if (isJobs) {
+  if (showJobs) {
     for (const [lat, lon, locality, listings] of study.vacancyPoints) {
       if (city.value && city.value !== locality) continue;
       const key = `${lon},${lat}`;
       if (!jobGroups.has(key)) jobGroups.set(key, []);
       jobGroups.get(key).push(...listings);
     }
-    currentFeatures = [...jobGroups].map(([key, listings]) =>
-      feature('Point', key.split(',').map(Number), {key, size: listings.length}));
-    count = currentFeatures.reduce((sum, item) => sum + item.properties.size, 0);
-  } else {
-    const points = study.points.filter(row =>
-      (!category.value || row[2] === Number(category.value)) && (!city.value || row[3] === city.value));
-    count = points.length;
-    currentFeatures = points.map(([lat, lon, index, , type, id]) =>
-      feature('Point', [lon, lat], {index, type, id}));
   }
-  byId('selection-total').textContent = number.format(count);
-  byId('selection-label').textContent = isJobs ? 'вакансий на карте' : 'объектов на карте';
+  const jobFeatures = [...jobGroups].map(([key, listings]) =>
+    feature('Point', key.split(',').map(Number), {key, size: listings.length}));
+  const osmFeatures = showOsm ? study.points.filter(row =>
+    (!category.value || row[2] === Number(category.value)) && (!city.value || row[3] === city.value))
+    .map(([lat, lon, index, , type, id]) => feature('Point', [lon, lat], {index, type, id})) : [];
+  const jobCount = jobFeatures.reduce((sum, item) => sum + item.properties.size, 0);
+  byId('selection-total').textContent = number.format(showJobs ? jobCount : osmFeatures.length);
+  byId('selection-label').textContent = showJobs ? 'вакансий на карте' : 'объектов на карте';
+  byId('osm-total').textContent = number.format(osmFeatures.length);
   if (!map?.getSource('objects')) return;
 
-  const selection = {type: 'FeatureCollection', features: currentFeatures};
-  map.getSource('objects').setData(isJobs ? emptyFeatures : selection);
-  map.getSource('jobs').setData(isJobs ? selection : emptyFeatures);
+  map.getSource('objects').setData({type: 'FeatureCollection', features: osmFeatures});
+  map.getSource('jobs').setData({type: 'FeatureCollection', features: jobFeatures});
   popup?.remove();
   if (fit) {
+    const currentFeatures = jobFeatures.concat(osmFeatures);
     const bounds = city.value && currentFeatures.length
       ? currentFeatures.reduce((result, item) => result.extend(item.geometry.coordinates),
         new maplibregl.LngLatBounds()) : studyBounds;
     map.fitBounds(bounds, {padding: 32, maxZoom: 13, duration: 0});
   }
 }
-dataset.addEventListener('change', () => { updateCityOptions(); renderMap(true); });
+dataset.addEventListener('change', () => { updateCityOptions(); renderMap(); });
 category.addEventListener('change', () => renderMap());
 city.addEventListener('change', () => renderMap(true));
 byId('reset').addEventListener('click', () => {

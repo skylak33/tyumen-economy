@@ -9,10 +9,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400..800&amp;display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=5">
   <script defer src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
   <script defer src="data.js?v=4"></script>
-  <script defer src="app.js?v=4"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <header class="masthead">
@@ -45,11 +45,17 @@
         <div class="explorer">
           <aside class="filters" aria-label="Фильтры карты">
             <label for="dataset">Слой данных</label>
-            <select id="dataset"><option value="osm">Инфраструктура OSM</option><option value="jobs">Вакансии</option></select>
+            <select id="dataset"><option value="osm">Инфраструктура OSM</option><option value="jobs">Вакансии</option><option value="both">Вакансии и инфраструктура</option></select>
             <div id="category-wrap"><label for="category">Категория</label><select id="category"><option value="">Все категории</option></select></div>
             <label for="city">Город</label><select id="city"><option value="">Вся территория</option></select>
             <button type="button" id="reset">Сбросить фильтры</button>
-            <div class="selection" aria-live="polite"><strong id="selection-total">—</strong><span id="selection-label"></span></div>
+            <div class="selection" aria-live="polite">
+              <div><strong id="selection-total">—</strong><span id="selection-label"></span></div>
+              <div id="selection-osm" hidden><strong id="osm-total">—</strong><span>объектов OSM</span></div>
+            </div>
+            <ul id="map-legend" class="map-legend" aria-label="Обозначения на карте" hidden>
+              <li>Вакансии</li><li>Инфраструктура OSM</li>
+            </ul>
             <p class="hint" id="map-hint"></p>
           </aside>
           <div class="map-frame">
