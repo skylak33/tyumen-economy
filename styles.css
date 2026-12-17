@@ -47,6 +47,15 @@ h2{font-size:clamp(2rem,4vw,3.35rem)}h3{font-size:1.17rem}
 .map-frame{position:relative;min-width:0;background:#e1e7e5}
 #map{height:530px;background:#e1e7e5;font:inherit}
 #map-error,#map-status{position:absolute;z-index:2;inset:8px 12px auto 50px;background:var(--white);border:1px solid var(--line);padding:7px 10px;color:var(--wine);font-size:.82rem}
+.vacancy-card{width:min(290px,calc(100vw - 120px));font-family:var(--font);font-size:.84rem;line-height:1.35}
+.vacancy-card ul{list-style:none;padding:0;margin:7px 0}
+.vacancy-card li{padding:5px 0;border-top:1px solid var(--line)}
+.vacancy-card a{color:var(--wine);font-weight:650}
+.vacancy-card small{display:block;color:var(--muted)}
+.vacancy-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+.vacancy-pager[hidden]{display:none}
+.vacancy-pager button{border:1px solid var(--line);border-radius:4px;padding:4px 8px;background:var(--white);color:var(--wine)}
+.vacancy-pager button:disabled{opacity:.5;cursor:default}
 .insights,.charts{display:grid;gap:14px}
 .insights{grid-template-columns:repeat(3,1fr);margin-bottom:18px}
 .insights article,.chart{background:var(--white);border:1px solid var(--line);padding:20px}

@@ -88,6 +88,7 @@ const feature = (type, coordinates, properties = {}) => ({
 let map, popup;
 let onLocalStyle = false;
 let currentFeatures = [];
+const jobGroups = new Map();
 const studyBounds = [[64.82719, 55.14555], [75.1993, 59.98956]];
 
 function localStyle() {
@@ -168,10 +169,9 @@ function initializeMap() {
     map.on('click', layer, event => {
       const item = event.features[0];
       const properties = item.properties;
-      const card = properties.size ? document.createTextNode(
-        number.format(properties.size) + ' · вакансий в ячейке') : osmCard(properties);
+      const card = layer === 'job-cells' ? vacancyCard(jobGroups.get(properties.key)) : osmCard(properties);
       popup?.remove();
-      popup = new maplibregl.Popup({maxWidth: '240px'}).setLngLat(item.geometry.coordinates)
+      popup = new maplibregl.Popup({maxWidth: layer === 'job-cells' ? '340px' : '240px'}).setLngLat(item.geometry.coordinates)
         .setDOMContent(card).addTo(map);
     });
   }
@@ -202,17 +202,86 @@ function osmCard({index, type, id}) {
   return card;
 }
 
+function salaryLabel(low, high) {
+  if (low && high) return (low === high ? number.format(low) : `${number.format(low)}–${number.format(high)}`) + ' ₽';
+  if (low) return `от ${number.format(low)} ₽`;
+  if (high) return `до ${number.format(high)} ₽`;
+  return '';
+}
+
+function vacancyCard(listings = []) {
+  const card = document.createElement('section');
+  card.className = 'vacancy-card';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Вакансии в этой ячейке · ' + number.format(listings.length);
+  const list = document.createElement('ul');
+  const pager = document.createElement('div');
+  pager.className = 'vacancy-pager';
+  const previous = document.createElement('button');
+  const next = document.createElement('button');
+  const status = document.createElement('span');
+  status.setAttribute('aria-live', 'polite');
+  previous.type = next.type = 'button';
+  previous.textContent = 'Назад';
+  next.textContent = 'Далее';
+  pager.append(previous, status, next);
+  pager.hidden = listings.length <= 6;
+  const note = document.createElement('small');
+  note.textContent = 'Срез от 10 декабря 2026 года. Актуальность — по ссылке на объявление.';
+  card.append(heading, list, pager, note);
+
+  const pageSize = 6;
+  let page = 0;
+  const draw = () => {
+    const start = page * pageSize;
+    const end = Math.min(start + pageSize, listings.length);
+    list.replaceChildren();
+    for (const [title, low, high, url] of listings.slice(start, end)) {
+      const entry = document.createElement('li');
+      const name = document.createElement(url ? 'a' : 'span');
+      name.textContent = title;
+      if (url) {
+        name.href = url;
+        name.target = '_blank';
+        name.rel = 'noopener';
+      }
+      entry.append(name);
+      const salary = salaryLabel(low, high);
+      if (salary) {
+        const label = document.createElement('small');
+        label.textContent = salary;
+        entry.append(label);
+      }
+      list.append(entry);
+    }
+    previous.disabled = page === 0;
+    next.disabled = end >= listings.length;
+    status.textContent = `${start + 1}–${end} из ${number.format(listings.length)}`;
+  };
+  previous.addEventListener('click', () => { page--; draw(); });
+  next.addEventListener('click', () => { page++; draw(); });
+  draw();
+  return card;
+}
+
 function renderMap(fit = false) {
   const isJobs = dataset.value === 'jobs';
   byId('category-wrap').hidden = isJobs;
   byId('map-hint').textContent = isJobs
-    ? 'Каждый круг показывает число объявлений с координатами в ячейке около 0,05°.'
+    ? 'Нажми на круг, чтобы открыть вакансии в ячейке около 0,05°.'
     : 'В режиме города показаны объекты с подтверждённой городской принадлежностью.';
   let count;
+  jobGroups.clear();
   if (isJobs) {
-    const cells = study.cells.filter(row => !city.value || row[2] === city.value);
-    count = cells.reduce((sum, row) => sum + row[3], 0);
-    currentFeatures = cells.map(([lat, lon, , size]) => feature('Point', [lon, lat], {size}));
+    for (const [lat, lon, locality, listings] of study.cells) {
+      if (city.value && city.value !== locality) continue;
+      const key = `${lon},${lat}`;
+      if (!jobGroups.has(key)) jobGroups.set(key, []);
+      jobGroups.get(key).push(...listings);
+    }
+    currentFeatures = [...jobGroups].map(([key, listings]) =>
+      feature('Point', key.split(',').map(Number), {key, size: listings.length}));
+    count = currentFeatures.reduce((sum, item) => sum + item.properties.size, 0);
   } else {
     const points = study.points.filter(row =>
       (!category.value || row[2] === Number(category.value)) && (!city.value || row[3] === city.value));
